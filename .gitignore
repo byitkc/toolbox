@@ -25,7 +25,7 @@ go.work
 go.work.sum
 
 # Built binaries
-/virt/virt-reboot/virt-reboot
+/bin/
 
 # env file
 .env
