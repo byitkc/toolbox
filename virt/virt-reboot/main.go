@@ -58,6 +58,8 @@ type state struct {
 	VMs  []vmRecord `json:"vms"`
 }
 
+// main parses the global flags and subcommand, then runs it. It exits 2 on bad
+// usage and 1 if the command failed.
 func main() {
 	flags := flag.NewFlagSet("virt-reboot", flag.ContinueOnError)
 	flags.Usage = func() {} // printed below, to stdout for -h and stderr otherwise
@@ -98,6 +100,8 @@ func main() {
 	}
 }
 
+// run takes the state file lock, loads the recorded VMs and connects to
+// libvirt, then dispatches to the requested subcommand.
 func run(cmd string, names []string, uri string) error {
 	statePath := os.Getenv("VIRT_REBOOT_STATE")
 	if statePath == "" {
@@ -140,6 +144,8 @@ func run(cmd string, names []string, uri string) error {
 	}
 }
 
+// sleepVMs managed-saves the named VMs, or every active VM when no names are
+// given, and records each one in the state file as soon as it is saved.
 func sleepVMs(l *libvirt.Libvirt, st *state, names []string) error {
 	var doms []libvirt.Domain
 	failed := false
@@ -214,6 +220,8 @@ func sleepVMs(l *libvirt.Libvirt, st *state, names []string) error {
 	return nil
 }
 
+// wakeVMs starts the recorded VMs (or only the named ones), resuming them from
+// their saved images. VMs that are awake or gone are dropped from the list.
 func wakeVMs(l *libvirt.Libvirt, st *state, names []string) error {
 	failed := false
 	seen := make(map[string]bool, len(names))
@@ -307,6 +315,8 @@ func wakeVMs(l *libvirt.Libvirt, st *state, names []string) error {
 	return nil
 }
 
+// status prints each recorded VM with the state it was saved in, its current
+// state, and when it was slept.
 func status(l *libvirt.Libvirt, st *state) error {
 	fmt.Printf("State file: %s\n", st.path)
 	if len(st.VMs) == 0 {
@@ -330,6 +340,8 @@ func status(l *libvirt.Libvirt, st *state) error {
 	return w.Flush()
 }
 
+// loadState reads the state file at path. A missing or empty file yields an
+// empty state.
 func loadState(path string) (*state, error) {
 	st := &state{path: path}
 	data, err := os.ReadFile(path)
@@ -345,10 +357,12 @@ func loadState(path string) (*state, error) {
 	return st, nil
 }
 
+// forget removes the VM with the given UUID from the in-memory list.
 func (st *state) forget(uuid string) {
 	st.VMs = slices.DeleteFunc(st.VMs, func(vm vmRecord) bool { return vm.UUID == uuid })
 }
 
+// forgetAndSave removes the VM with the given UUID and writes the state file.
 func (st *state) forgetAndSave(uuid string) error {
 	st.forget(uuid)
 	return st.save()
@@ -402,7 +416,8 @@ func lock(path string) (func(), error) {
 	return func() { f.Close() }, nil
 }
 
-// stateName returns the state names virsh uses.
+// stateName converts a libvirt domain state to the name virsh shows for it,
+// such as "running" or "shut off".
 func stateName(s libvirt.DomainState) string {
 	switch s {
 	case libvirt.DomainRunning:
@@ -424,10 +439,12 @@ func stateName(s libvirt.DomainState) string {
 	}
 }
 
+// formatUUID renders a raw libvirt UUID in the standard dashed hex form.
 func formatUUID(u libvirt.UUID) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16])
 }
 
+// parseUUID parses a dashed (or plain) hex UUID string into a libvirt UUID.
 func parseUUID(s string) (libvirt.UUID, error) {
 	var u libvirt.UUID
 	b, err := hex.DecodeString(strings.ReplaceAll(s, "-", ""))
@@ -441,10 +458,12 @@ func parseUUID(s string) (libvirt.UUID, error) {
 	return u, nil
 }
 
+// warn prints a formatted warning to stderr.
 func warn(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "warning: "+format+"\n", args...)
 }
 
+// envOr returns the environment variable key, or def when it is unset or empty.
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
