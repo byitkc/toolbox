@@ -24,6 +24,9 @@ profile.cov
 go.work
 go.work.sum
 
+# Built binaries
+/virt/virt-reboot/virt-reboot
+
 # env file
 .env
 
